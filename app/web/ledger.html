@@ -1,0 +1,1364 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>文献台账 · Web of Science 下载追踪</title>
+<style>
+  :root {
+    --paper: #f6f5f1;
+    --panel: #ffffff;
+    --ink: #1c2430;
+    --muted: #6b7583;
+    --line: #e3e0d8;
+    --accent: #0f5c5c;
+    --accent-soft: #e6f1ef;
+    --amber: #b26a00;
+    --amber-soft: #fdf1dc;
+    --green: #1f7a4d;
+    --green-soft: #e5f4ec;
+    --red: #a33b3b;
+    --red-soft: #fbe9e7;
+    --shadow: 0 1px 2px rgba(28, 36, 48, .05), 0 8px 24px rgba(28, 36, 48, .06);
+    --serif: "Georgia", "Songti SC", "Noto Serif CJK SC", serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #14181d;
+      --panel: #1b2128;
+      --ink: #e7eaee;
+      --muted: #9aa4b1;
+      --line: #2b333c;
+      --accent: #6fbfb4;
+      --accent-soft: #1e2f2d;
+      --amber: #e0a458;
+      --amber-soft: #33281a;
+      --green: #78c99b;
+      --green-soft: #1c2f25;
+      --red: #e08b85;
+      --red-soft: #33211f;
+      --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 24px rgba(0, 0, 0, .25);
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--paper); color: var(--ink);
+    font: 14px/1.55 "Segoe UI", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 26px 28px 60px; }
+
+  /* ---------- 顶栏 ---------- */
+  header.top { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; flex-wrap: wrap; }
+  .brand { display: flex; align-items: center; gap: 13px; }
+  .brand-mark {
+    width: 40px; height: 40px; border-radius: 11px; flex: none;
+    background: linear-gradient(145deg, #0f5c5c, #123c4a);
+    display: grid; place-items: center; color: #f3f7f5;
+    box-shadow: var(--shadow);
+  }
+  .brand h1 { font-family: var(--serif); font-size: 23px; margin: 0; letter-spacing: .3px; font-weight: 600; }
+  .brand p { margin: 1px 0 0; color: var(--muted); font-size: 12.5px; }
+  .top-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    border: 1px solid var(--line); background: var(--panel);
+    padding: 7px 12px; border-radius: 8px; font-size: 13px;
+    transition: background .15s, border-color .15s, transform .05s;
+    white-space: nowrap;
+  }
+  .btn:hover { border-color: #c9c5b9; background: #fff; }
+  @media (prefers-color-scheme: dark) { .btn:hover { background: #232b34; border-color: #3a444f; } }
+  .btn:active { transform: translateY(1px); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.primary:hover { filter: brightness(1.06); background: var(--accent); }
+  .btn.ghost { background: transparent; }
+  .btn svg { width: 15px; height: 15px; }
+  .btn[disabled] { opacity: .55; pointer-events: none; }
+
+  .conn { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: #b9b3a6; }
+  .dot.ok { background: #2f9e64; box-shadow: 0 0 0 3px rgba(47, 158, 100, .14); }
+  .dot.bad { background: #c1554d; box-shadow: 0 0 0 3px rgba(193, 85, 77, .14); }
+
+  /* ---------- 统计 ---------- */
+  .stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin: 22px 0 16px; }
+  .stat {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+    padding: 14px 16px 13px; box-shadow: var(--shadow); position: relative; overflow: hidden;
+  }
+  .stat .k { font-size: 12px; color: var(--muted); letter-spacing: .4px; }
+  .stat .v { font-family: var(--serif); font-size: 29px; line-height: 1.15; margin-top: 3px; }
+  .stat .v small { font-size: 13px; color: var(--muted); font-family: initial; margin-left: 3px; }
+  .stat.todo .v { color: var(--amber); }
+  .stat.done .v { color: var(--green); }
+  .stat .bar { height: 4px; background: var(--line); border-radius: 3px; margin-top: 10px; overflow: hidden; }
+  .stat .bar i { display: block; height: 100%; background: var(--accent); border-radius: 3px; transition: width .4s ease; }
+  .stat .sub { font-size: 11.5px; color: var(--muted); margin-top: 7px; }
+
+  /* ---------- 筛选 ---------- */
+  .filters {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    margin: 18px 0 10px;
+  }
+  .search {
+    position: relative; flex: 1 1 260px; max-width: 380px;
+  }
+  .search input {
+    width: 100%; padding: 8px 12px 8px 33px; border-radius: 8px;
+    border: 1px solid var(--line); background: var(--panel); color: var(--ink); font-size: 13px;
+  }
+  .search svg { position: absolute; left: 10px; top: 9px; width: 15px; height: 15px; color: var(--muted); }
+  .chips { display: inline-flex; background: var(--panel); border: 1px solid var(--line); border-radius: 9px; padding: 2px; gap: 2px; }
+  .chip {
+    border: 0; background: transparent; padding: 6px 11px; border-radius: 7px;
+    font-size: 12.5px; color: var(--muted); display: inline-flex; align-items: center; gap: 5px;
+  }
+  .chip b { font-weight: 600; font-size: 11.5px; background: rgba(0,0,0,.06); padding: 0 5px; border-radius: 20px; }
+  @media (prefers-color-scheme: dark) { .chip b { background: rgba(255,255,255,.09); } }
+  .chip.on { background: var(--accent-soft); color: var(--accent); }
+  .chip.on b { background: rgba(15,92,92,.12); }
+  select.sel {
+    padding: 7px 9px; border-radius: 8px; border: 1px solid var(--line);
+    background: var(--panel); color: var(--ink); font-size: 12.5px; max-width: 190px;
+  }
+
+  /* ---------- 表格 ---------- */
+  .tablecard { background: var(--panel); border: 1px solid var(--line); border-radius: 13px; box-shadow: var(--shadow); overflow: hidden; }
+  table { width: 100%; border-collapse: collapse; }
+  thead th {
+    text-align: left; font-size: 11.5px; font-weight: 600; color: var(--muted);
+    letter-spacing: .5px; padding: 11px 14px; border-bottom: 1px solid var(--line);
+    background: color-mix(in srgb, var(--panel) 65%, var(--paper));
+    position: sticky; top: 0; z-index: 1;
+  }
+  tbody td { padding: 12px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  tbody tr:last-child td { border-bottom: 0; }
+  tbody tr:hover { background: color-mix(in srgb, var(--accent) 3.5%, var(--panel)); }
+  .col-status { width: 46px; }
+  .col-metrics { width: 200px; }
+  .col-file { width: 104px; }
+  .col-note { width: 76px; text-align: center; }
+  .muted { color: var(--muted); }
+  .col-act { width: 96px; text-align: right; }
+
+  .checkbtn {
+    width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid #cfc9bb;
+    background: transparent; display: grid; place-items: center; color: transparent; padding: 0;
+    transition: all .15s;
+  }
+  .checkbtn:hover { border-color: var(--green); color: var(--green); }
+  .checkbtn.done { background: var(--green); border-color: var(--green); color: #fff; }
+  .checkbtn svg { width: 14px; height: 14px; }
+
+  .title { font-size: 14px; font-weight: 600; line-height: 1.42; margin: 0 0 3px; }
+  .title a { color: var(--ink); }
+  .title a:hover { color: var(--accent); }
+  .titlebtn { all: unset; box-sizing: border-box; cursor: pointer; font: inherit; font-weight: 600; line-height: 1.42; color: var(--ink); text-align: left; }
+  .titlebtn:hover { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+  .tag.cite { background: color-mix(in srgb, var(--accent) 11%, transparent); color: var(--accent); }
+  .dl { display: grid; grid-template-columns: 108px 1fr; gap: 7px 14px; font-size: 13px; }
+  .dl dt { color: var(--muted); font-size: 12px; }
+  .dl dd { margin: 0; overflow-wrap: anywhere; }
+  .abstract-box { background: var(--paper); border: 1px solid var(--line); border-radius: 9px; padding: 11px 13px; font-size: 12.8px; line-height: 1.7; max-height: 240px; overflow: auto; white-space: pre-wrap; }
+  .meta { color: var(--muted); font-size: 12px; display: flex; gap: 7px; flex-wrap: wrap; align-items: center; }
+  .meta .sep { opacity: .45; }
+  .meta .doi { font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; }
+  .authors { color: var(--muted); font-size: 12.2px; margin-bottom: 4px; overflow: hidden;
+    display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; }
+
+  .tag {
+    display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600;
+    padding: 2px 7px; border-radius: 5px; white-space: nowrap;
+  }
+  .tag.if { background: var(--amber-soft); color: var(--amber); }
+  .tag.q1 { background: var(--green-soft); color: var(--green); }
+  .tag.cas { background: var(--accent-soft); color: var(--accent); }
+  .tag.ei { background: var(--green-soft); color: var(--green); }
+  .tag.note { background: #eaf2f8; color: #1a5f8a; }
+  .tag.moved { background: var(--amber-soft); color: var(--amber); }
+  .tag.gray { background: rgba(128,128,128,.12); color: var(--muted); }
+  .metrics { display: flex; gap: 4px; flex-wrap: wrap; }
+
+  .filebtn { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; padding: 4px 8px; border-radius: 6px; border: 1px solid var(--line); background: transparent; color: var(--muted); text-decoration: none; white-space: nowrap; }
+  .filebtn.has { color: var(--green); border-color: color-mix(in srgb, var(--green) 35%, var(--line)); background: var(--green-soft); }
+  .filebtn.moved { color: var(--amber); border-color: color-mix(in srgb, var(--amber) 35%, var(--line)); background: var(--amber-soft); }
+  .filebtn.note { color: #1a5f8a; border-color: #c9dcec; background: #eaf2f8; }
+  .filebtn:hover { text-decoration: none; filter: brightness(.98); }
+
+  .iconbtn { border: 0; background: transparent; color: var(--muted); padding: 5px; border-radius: 6px; display: inline-grid; place-items: center; }
+  .iconbtn:hover { background: rgba(128,128,128,.12); color: var(--ink); }
+  .iconbtn.danger:hover { color: var(--red); background: var(--red-soft); }
+  .iconbtn svg { width: 15px; height: 15px; }
+
+  .empty { padding: 56px 20px; text-align: center; color: var(--muted); }
+  .empty .big { font-family: var(--serif); font-size: 17px; color: var(--ink); margin-bottom: 6px; }
+
+  .pager { display: flex; align-items: center; justify-content: space-between; padding: 11px 14px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--muted); flex-wrap: wrap; gap: 8px; }
+  .pager .pages { display: flex; gap: 4px; align-items: center; }
+  .pager button { min-width: 28px; height: 28px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); font-size: 12.5px; padding: 0 7px; }
+  .pager button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+  /* ---------- 弹窗 ---------- */
+  .overlay { position: fixed; inset: 0; background: rgba(20, 24, 28, .42); backdrop-filter: blur(2px); display: none; align-items: center; justify-content: center; z-index: 50; padding: 20px; }
+  .overlay.on { display: flex; }
+  .modal {
+    background: var(--panel); border-radius: 14px; width: min(760px, 100%);
+    max-height: 88vh; overflow: auto; box-shadow: 0 24px 60px rgba(0,0,0,.28); border: 1px solid var(--line);
+  }
+  .modal.small { width: min(520px, 100%); }
+  .modal-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 18px 12px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--panel); z-index: 2; }
+  .modal-head h3 { margin: 0; font-family: var(--serif); font-size: 17px; font-weight: 600; }
+  .modal-body { padding: 16px 18px; display: grid; gap: 12px; }
+  .modal-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 18px 16px; border-top: 1px solid var(--line); position: sticky; bottom: 0; background: var(--panel); }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .field { display: grid; gap: 5px; }
+  .field label { font-size: 11.5px; color: var(--muted); letter-spacing: .3px; }
+  .field input, .field textarea, .field select {
+    width: 100%; border: 1px solid var(--line); border-radius: 7px; background: var(--paper);
+    padding: 7px 9px; font: inherit; font-size: 13px; color: var(--ink);
+  }
+  .field textarea { resize: vertical; min-height: 62px; }
+  .field input:focus, .field textarea:focus, .field select:focus { outline: 2px solid color-mix(in srgb, var(--accent) 35%, transparent); outline-offset: 0; border-color: var(--accent); }
+  .hint { font-size: 11.5px; color: var(--muted); }
+  .checkline { display: flex; align-items: center; gap: 7px; font-size: 13px; }
+
+  .drop { border: 1.5px dashed var(--line); border-radius: 10px; padding: 26px; text-align: center; color: var(--muted); }
+  .drop.hot { border-color: var(--accent); background: var(--accent-soft); }
+
+  /* ---------- Toast ---------- */
+  .toasts { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); display: grid; gap: 8px; z-index: 90; }
+  .toast { background: var(--ink); color: var(--paper); padding: 9px 15px; border-radius: 9px; font-size: 12.8px; box-shadow: var(--shadow); animation: pop .18s ease; max-width: 520px; }
+  .toast.err { background: #8d3333; color: #fff; }
+  .toast.ok { background: #145c42; color: #fff; }
+  @keyframes pop { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+  .spin { animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .banner { display: none; align-items: center; gap: 10px; background: var(--amber-soft); color: var(--amber); border: 1px solid color-mix(in srgb, var(--amber) 25%, var(--line)); padding: 9px 13px; border-radius: 9px; font-size: 12.5px; margin-bottom: 12px; }
+  .banner.on { display: flex; }
+  .banner button { margin-left: auto; }
+
+  @media (max-width: 900px) {
+    .stats { grid-template-columns: repeat(2, 1fr); }
+    .col-metrics, .col-file, .col-note { display: none; }
+    .wrap { padding: 18px 14px 50px; }
+  }
+</style>
+</head>
+<body><div style="padding:10px 3%;background:#102e35"><a style="color:#ecfffc;text-decoration:none" href="/">← 科研文献管理系统　 /　阅读与分析</a></div>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <div class="brand-mark">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15.5H6.5A2.5 2.5 0 0 0 4 21z"/><path d="M4 18.5A2.5 2.5 0 0 1 6.5 16H20"/><path d="M9 7h7"/></svg>
+      </div>
+      <div>
+        <h1>文献台账</h1>
+        <p>Web of Science 收录 · 下载状态追踪 · 元数据归档</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <span class="conn"><span id="connDot" class="dot ok"></span><span id="connText">本地服务已连接</span></span>
+      <button class="btn" id="btnImport">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 21h16"/></svg>
+        导入
+      </button>
+      <button class="btn" id="btnScan">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7V5a1 1 0 0 1 1-1h2"/><path d="M17 4h2a1 1 0 0 1 1 1v2"/><path d="M20 17v2a1 1 0 0 1-1 1h-2"/><path d="M7 20H5a1 1 0 0 1-1-1v-2"/><path d="M8 12h8"/></svg>
+        扫描 PDF
+      </button>
+      <button class="btn" id="btnNotes" title="扫描阅读笔记目录，按 DOI/标题自动关联">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15.5H6.5A2.5 2.5 0 0 0 4 21z"/><path d="M4 18.5A2.5 2.5 0 0 1 6.5 16H20"/></svg>
+        扫描笔记
+      </button>
+      <button class="btn" id="btnEnrich" title="通过 Crossref 用标题补全 DOI/期刊/卷期页">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m12 3 1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M18 16.5 19 19l2.5 1L19 21l-1 2.5L17 21l-2.5-1L17 19z"/></svg>
+        补全 DOI
+      </button>
+      <button class="btn" id="btnCite" title="用 OpenAlex 批量更新引用次数">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 19V5"/><path d="M4 19h16"/><path d="M8 16v-4"/><path d="M13 16V8"/><path d="M18 16v-7"/></svg>
+        更新引用
+      </button>
+      <div style="position:relative">
+        <button class="btn" id="btnExport">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 21V9"/><path d="m7 14 5-5 5 5"/><path d="M4 3h16"/></svg>
+          导出
+        </button>
+        <div id="exportMenu" style="display:none;position:absolute;right:0;top:38px;background:var(--panel);border:1px solid var(--line);border-radius:9px;box-shadow:var(--shadow);padding:5px;z-index:20;min-width:170px">
+          <button class="btn ghost" style="width:100%;justify-content:flex-start;border:0" data-export="csv">CSV（Excel 可直接打开）</button>
+          <button class="btn ghost" style="width:100%;justify-content:flex-start;border:0" data-export="ris">RIS（Zotero / EndNote）</button>
+          <button class="btn ghost" style="width:100%;justify-content:flex-start;border:0" data-export="json">JSON（完整备份）</button>
+          <button class="btn ghost" style="width:100%;justify-content:flex-start;border:0" data-export="missing">复制待下载清单</button>
+        </div>
+      </div>
+      <button class="btn primary" id="btnAdd">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+        新增
+      </button>
+      <button class="btn ghost iconbtn" id="btnSettings" title="设置" style="padding:8px">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <section class="stats">
+    <div class="stat">
+      <div class="k">总收录</div>
+      <div class="v" id="statTotal">0</div>
+      <div class="sub">来自 WoS / 手动 / 导入</div>
+    </div>
+    <div class="stat done">
+      <div class="k">已下载</div>
+      <div class="v" id="statDone">0</div>
+      <div class="sub" id="statDoneSub">PDF 已归档并对账</div>
+    </div>
+    <div class="stat todo">
+      <div class="k">待下载</div>
+      <div class="v" id="statTodo">0</div>
+      <div class="sub">下次打开就知道缺哪些</div>
+    </div>
+    <div class="stat">
+      <div class="k">有笔记</div>
+      <div class="v" id="statNotes">0</div>
+      <div class="sub">已关联阅读笔记</div>
+    </div>
+    <div class="stat">
+      <div class="k">完成率</div>
+      <div class="v" id="statPct">0<small>%</small></div>
+      <div class="bar"><i id="statBar" style="width:0%"></i></div>
+    </div>
+  </section>
+
+  <div class="banner" id="unmatchedBanner">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 9v4"/><path d="M12 17h.01"/><circle cx="12" cy="12" r="9"/></svg>
+    <span id="unmatchedText"></span>
+    <button class="btn ghost" id="btnUnmatched" style="padding:3px 9px;font-size:12px">查看</button>
+  </div>
+
+  <section class="filters">
+    <div class="search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.4-3.4"/></svg>
+      <input id="q" type="search" placeholder="搜索标题 / 作者 / 期刊 / DOI / 标签…" autocomplete="off" />
+    </div>
+    <div class="chips" id="statusChips">
+      <button class="chip on" data-status="">全部 <b id="cAll">0</b></button>
+      <button class="chip" data-status="todo">待下载 <b id="cTodo">0</b></button>
+      <button class="chip" data-status="downloaded">已下载 <b id="cDone">0</b></button>
+      <button class="chip" data-status="moved">已移动 <b id="cMoved">0</b></button>
+      <button class="chip" id="chipNote" data-note="1">有笔记 <b id="cNotes">0</b></button>
+      <button class="chip" data-status="skipped">不感兴趣</button>
+    </div>
+    <select class="sel" id="fJournal"><option value="">全部期刊</option></select>
+    <select class="sel" id="fYear"><option value="">全部年份</option></select>
+    <select class="sel" id="fOrder">
+      <option value="added_desc">最近收录</option>
+      <option value="year_desc">年份从新到旧</option>
+      <option value="year_asc">年份从旧到新</option>
+      <option value="cites_desc">引用最多</option>
+      <option value="title">标题 A→Z</option>
+    </select>
+  </section>
+
+  <div class="tablecard">
+    <table>
+      <thead>
+        <tr>
+          <th class="col-status" title="点击圆圈切换下载状态"></th>
+          <th>文献</th>
+          <th class="col-metrics">指标</th>
+          <th class="col-file">PDF</th>
+          <th class="col-note">笔记</th>
+          <th class="col-act">操作</th>
+        </tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <div class="pager">
+      <span id="pageInfo">共 0 条</span>
+      <div class="pages" id="pages"></div>
+    </div>
+  </div>
+</div>
+
+<!-- 编辑 / 新增 -->
+<div class="overlay" id="editOverlay">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="editTitle">编辑文献</h3>
+      <button class="iconbtn" data-close="editOverlay" aria-label="关闭">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="m6 6 12 12"/><path d="m18 6-12 12"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <div class="field">
+        <label>标题 *</label>
+        <textarea id="e_title" placeholder="论文标题"></textarea>
+      </div>
+      <div class="grid2">
+        <div class="field"><label>作者（; 分隔）</label><input id="e_authors" /></div>
+        <div class="field"><label>期刊</label><input id="e_journal" /></div>
+        <div class="field"><label>期刊缩写</label><input id="e_journal_abbr" /></div>
+        <div class="field"><label>出版商</label><input id="e_publisher" /></div>
+        <div class="field"><label>年份</label><input id="e_year" inputmode="numeric" /></div>
+        <div class="field"><label>文献类型</label><input id="e_doc_type" placeholder="Journal Article" /></div>
+        <div class="field"><label>卷</label><input id="e_volume" /></div>
+        <div class="field"><label>期</label><input id="e_issue" /></div>
+        <div class="field"><label>页码</label><input id="e_pages" /></div>
+        <div class="field"><label>DOI</label><input id="e_doi" placeholder="10.xxxx/xxxxx" /></div>
+        <div class="field"><label>PMID</label><input id="e_pmid" /></div>
+        <div class="field"><label>ISSN</label><input id="e_issn" /></div>
+        <div class="field"><label>影响因子</label><input id="e_if" placeholder="2.6" /></div>
+        <div class="field"><label>JCR 分区</label><input id="e_jcr" placeholder="Q1" /></div>
+        <div class="field"><label>中科院分区</label><input id="e_cas" placeholder="物理与天体物理 3 区" /></div>
+        <div class="field"><label>引用次数</label><input id="e_citations" inputmode="numeric" /></div>
+        <div class="field"><label>WoS 入藏号</label><input id="e_wos" placeholder="WOS:000…" /></div>
+        <div class="field"><label>作者关键词（; 分隔）</label><input id="e_keywords" /></div>
+        <div class="field"><label>Keywords Plus</label><input id="e_keywords_plus" /></div>
+        <div class="field"><label>研究方向</label><input id="e_research_areas" /></div>
+        <div class="field"><label>WoS 分类</label><input id="e_wos_categories" /></div>
+        <div class="field"><label>基金</label><input id="e_funding" /></div>
+        <div class="field"><label>语言</label><input id="e_language" /></div>
+        <div class="field"><label>参考文献数</label><input id="e_references_count" inputmode="numeric" /></div>
+      </div>
+      <div class="grid2">
+        <div class="field"><label>状态</label>
+          <select id="e_status">
+            <option value="todo">待下载</option>
+            <option value="downloaded">已下载</option>
+            <option value="moved">已移动（文件不在原路径）</option>
+            <option value="skipped">不感兴趣</option>
+            <option value="unavailable">无权限 / 找不到</option>
+          </select>
+          <div class="hint">「已下载」必须有本地 PDF：保存时会校验，没有文件会被拒绝。请用「关联 PDF」或下载后自动记账。</div>
+        </div>
+        <div class="field"><label>标签（; 分隔）</label><input id="e_tags" placeholder="综述; 光纤传感" /></div>
+      </div>
+      <div class="grid2">
+        <div class="field"><label>笔记标记</label>
+          <select id="e_reading_status">
+            <option value="">（未开笔记）</option>
+            <option value="quick-note">速记</option>
+            <option value="deep-reading">精读</option>
+            <option value="done">已读完</option>
+            <option value="downloaded">仅下载</option>
+          </select>
+        </div>
+      </div>
+      <div class="field"><label>备注</label><textarea id="e_notes" placeholder="阅读笔记、下载来源、遇到的问题…"></textarea></div>
+      <div class="field"><label>PDF 路径</label><input id="e_pdf" readonly placeholder="暂无（下载后自动对账）" /></div>
+      <div class="hint" id="e_times"></div>
+      <div class="checkline" id="eiWrap"><input type="checkbox" id="e_ei" /><label for="e_ei">EI 收录</label></div>
+      <div class="checkline" style="justify-content:space-between">
+        <button class="btn" id="toggleEmpty" type="button">显示空字段</button>
+        <span class="hint">空字段默认隐藏，避免误以为已有内容</span>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" data-close="editOverlay">取消</button>
+      <button class="btn primary" id="btnSave">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 文献详情 -->
+<div class="overlay" id="detailOverlay">
+  <div class="modal">
+    <div class="modal-head">
+      <h3>文献信息</h3>
+      <button class="iconbtn" data-close="detailOverlay" aria-label="关闭">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="m6 6 12 12"/><path d="m18 6-12 12"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <div class="title" id="d_head" style="font-size:16px;line-height:1.45"></div>
+      <div class="hint" id="d_sub"></div>
+      <dl class="dl" id="d_meta"></dl>
+      <div class="field">
+        <label>摘要</label>
+        <div class="abstract-box" id="d_abstract"></div>
+      </div>
+      <div class="field">
+        <label>备注</label>
+        <div class="hint" id="d_notes"></div>
+      </div>
+    </div>
+    <div class="modal-foot" style="flex-wrap:wrap">
+      <button class="btn" id="d_link">关联 PDF</button>
+      <button class="btn" id="d_pdf">打开 PDF</button>
+      <button class="btn" id="d_note_open">打开笔记</button>
+      <button class="btn" id="d_note_create">新建笔记</button>
+      <button class="btn" id="d_note_link">关联笔记</button>
+      <button class="btn" id="d_doi">打开 DOI</button>
+      <button class="btn" id="d_wos">WoS 页面</button>
+      <button class="btn primary" id="d_edit">编辑</button>
+    </div>
+  </div>
+</div>
+
+<!-- 导入 -->
+<div class="overlay" id="importOverlay">
+  <div class="modal small">
+    <div class="modal-head">
+      <h3>导入文献</h3>
+      <button class="iconbtn" data-close="importOverlay"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="m6 6 12 12"/><path d="m18 6-12 12"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <div class="drop" id="dropZone">
+        <div style="font-size:13px;color:var(--ink);margin-bottom:4px">拖入文件，或点击选择</div>
+        <div class="hint">支持 Web of Science 导出的 CSV / TSV / Excel，以及本台账的 CSV、JSON 备份</div>
+      </div>
+      <input type="file" id="fileInput" accept=".csv,.tsv,.txt,.xlsx,.xlsm,.json" hidden />
+      <div class="hint">WoS 导出时选「Tab 分隔」或「Excel」最稳；表头中英文都能识别。</div>
+    </div>
+    <div class="modal-foot"><button class="btn" data-close="importOverlay">关闭</button></div>
+  </div>
+</div>
+
+<!-- 设置 -->
+<div class="overlay" id="settingsOverlay">
+  <div class="modal small">
+    <div class="modal-head">
+      <h3>设置</h3>
+      <button class="iconbtn" data-close="settingsOverlay"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="m6 6 12 12"/><path d="m18 6-12 12"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <div class="field">
+        <label>PDF 目录（每行一个，相对路径以台账目录为准）</label>
+        <textarea id="s_roots" style="min-height:80px"></textarea>
+        <div class="hint">下载的 PDF 放进这些目录后，点「扫描 PDF」即可自动标记为已下载。</div>
+      </div>
+      <div class="field">
+        <label>自动扫描间隔（秒，0 = 只在启动和手动时扫描）</label>
+        <input id="s_interval" inputmode="numeric" />
+      </div>
+      <div class="checkline"><input type="checkbox" id="s_autoscan" /><label for="s_autoscan">启动时自动扫描 PDF 目录</label></div>
+      <div class="field">
+        <label>阅读笔记目录</label>
+        <input readonly id="s_notes_root" placeholder="../notes" />
+        <div class="hint">一篇论文一个文件夹，里面放 <code>note.md</code> 和 <code>assets\</code>；扫描时按 frontmatter 的 DOI/标题自动关联。</div>
+      </div>
+      <div class="checkline"><input type="checkbox" id="s_notes_scan" /><label for="s_notes_scan">启动时扫描笔记并自动关联</label></div>
+      <div class="checkline"><input type="checkbox" id="s_rename" /><label for="s_rename">只重命名 PDF 目录内的文件（默认关闭，外部下载保持原名）</label></div>
+      <div class="field">
+        <label>命名模板（占位符：{year} {title} {date} {journal} {doi}）</label>
+        <input id="s_template" />
+        <div class="hint">默认不勾选；勾选后也只改「设置」里 PDF 目录内的文件，其他文件夹下载的 PDF 不会被改名。</div>
+      </div>
+      <div class="hint" id="s_info" style="font-family:ui-monospace,Consolas,monospace"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" data-close="settingsOverlay">取消</button>
+      <button class="btn primary" id="btnSaveSettings">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 未匹配 PDF -->
+<div class="overlay" id="unmatchedOverlay">
+  <div class="modal">
+    <div class="modal-head">
+      <h3>未匹配的 PDF</h3>
+      <button class="iconbtn" data-close="unmatchedOverlay"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="m6 6 12 12"/><path d="m18 6-12 12"/></svg></button>
+    </div>
+    <div class="modal-body" id="unmatchedList"></div>
+  </div>
+</div>
+
+<!-- 扫描结果 -->
+<div class="overlay" id="scanOverlay">
+  <div class="modal small">
+    <div class="modal-head">
+      <h3>扫描结果</h3>
+      <button class="iconbtn" data-close="scanOverlay"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="m6 6 12 12"/><path d="m18 6-12 12"/></svg></button>
+    </div>
+    <div class="modal-body" id="scanBody"></div>
+  </div>
+</div>
+
+<div class="toasts" id="toasts"></div>
+
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const state = { page: 1, limit: 20, status: "", q: "", year: "", journal: "", order: "added_desc", total: 0, editing: null, showEmpty: false, noteOnly: false };
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, { cache: "no-store", headers: { "Content-Type": "application/json" }, ...opts });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const detail = await res.text().catch(() => "");
+    throw new Error(`HTTP ${res.status} ${path} ${detail.slice(0, 120)}`);
+  }
+  if (data.ok === false) throw new Error((data.error || `HTTP ${res.status}`) + ` (${path})`);
+  return data;
+}
+
+function toast(msg, kind = "") {
+  const el = document.createElement("div");
+  el.className = "toast " + kind;
+  el.textContent = msg;
+  $("#toasts").appendChild(el);
+  setTimeout(() => { el.style.opacity = "0"; el.style.transition = "opacity .3s"; setTimeout(() => el.remove(), 320); }, kind === "err" ? 5200 : 3200);
+}
+
+function esc(s) { return String(s ?? ""); }
+
+function fmtPath(p) {
+  if (!p) return "";
+  const parts = p.split(/[\\/]/);
+  return parts.length > 2 ? "…/" + parts.slice(-2).join("/") : p;
+}
+
+function statusOf(r) {
+  return { todo: "待下载", downloaded: "已下载", moved: "已移动", skipped: "不感兴趣", unavailable: "无权限" }[r.status] || r.status;
+}
+
+const READING_LABELS = { "": "未开笔记", downloaded: "仅下载", "quick-note": "速记", "deep-reading": "精读", done: "已读完" };
+function readingStatusOf(r) {
+  if (!r.note_path) return "未关联笔记";
+  return READING_LABELS[r.reading_status] || r.reading_status || "已关联";
+}
+
+/* ------------------------------ 渲染 ------------------------------ */
+function renderStats(st) {
+  $("#statTotal").textContent = st.total;
+  $("#statDone").textContent = st.downloaded;
+  $("#statNotes").textContent = st.notes || 0;
+  $("#statTodo").textContent = st.todo;
+  $("#statPct").innerHTML = `${st.percent}<small>%</small>`;
+  $("#statBar").style.width = Math.min(100, st.percent) + "%";
+  $("#cAll").textContent = st.total;
+  $("#cTodo").textContent = st.todo;
+  $("#cDone").textContent = st.downloaded;
+  $("#cMoved").textContent = st.moved || 0;
+  $("#cNotes").textContent = st.notes || 0;
+  $("#statDoneSub").textContent = st.moved
+    ? `PDF 已归档；${st.moved} 条已移动`
+    : "PDF 已归档并对账";
+  const journalSel = $("#fJournal"), yearSel = $("#fYear");
+  const curJ = journalSel.value, curY = yearSel.value;
+  journalSel.innerHTML = '<option value="">全部期刊</option>' +
+    st.journals.map(j => `<option value="${j.journal.replace(/"/g, "&quot;")}">${j.journal}（${j.count}）</option>`).join("");
+  yearSel.innerHTML = '<option value="">全部年份</option>' +
+    st.years.map(y => `<option value="${y.year}">${y.year}（${y.count}）</option>`).join("");
+  journalSel.value = curJ; yearSel.value = curY;
+}
+
+function svgIcon(paths, cls = "") {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "1.9");
+  svg.setAttribute("stroke-linecap", "round");
+  svg.setAttribute("stroke-linejoin", "round");
+  if (cls) svg.setAttribute("class", cls);
+  for (const d of paths) {
+    const p = document.createElementNS(ns, "path");
+    p.setAttribute("d", d);
+    svg.appendChild(p);
+  }
+  return svg;
+}
+
+const ICON = {
+  check: ["m5 12 4.5 4.5L19 7"],
+  link: ["M10 13a5 5 0 0 0 7 0l2-2a5 5 0 0 0-7-7l-1 1", "M14 11a5 5 0 0 0-7 0l-2 2a5 5 0 0 0 7 7l1-1"],
+  edit: ["M4 20h4L20 8l-4-4L4 16z"],
+  trash: ["M4 7h16", "M9 7V5h6v2", "M6 7l1 13h10l1-13"],
+  open: ["M14 4h6v6", "M20 4l-9 9", "M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"],
+  pdf: ["M7 3h7l5 5v13H7z", "M14 3v5h5"],
+  book: ["M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15.5H6.5A2.5 2.5 0 0 0 4 21z", "M4 18.5A2.5 2.5 0 0 1 6.5 16H20"],
+};
+
+function el(tag, props = {}, children = []) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === "class") node.className = v;
+    else if (k === "text") node.textContent = v;
+    else if (k.startsWith("on")) node.addEventListener(k.slice(2), v);
+    else if (v !== undefined && v !== null) node.setAttribute(k, v);
+  }
+  for (const child of [].concat(children)) {
+    if (child) node.appendChild(typeof child === "string" ? document.createTextNode(child) : child);
+  }
+  return node;
+}
+
+function renderRows(items) {
+  const tbody = $("#rows");
+  tbody.innerHTML = "";
+  if (!items.length) {
+    const tr = el("tr", {}, [el("td", { colspan: "6" }, [
+      el("div", { class: "empty" }, [
+        el("div", { class: "big", text: state.q || state.status ? "没有符合条件的文献" : "台账还是空的" }),
+        el("div", { text: state.q || state.status
+          ? "换个关键词或状态试试。"
+          : "在 WoS 页面用插件点「收录本条」，或点右上角「新增」「导入」开始建立台账。" })
+      ])
+    ])]);
+    tbody.appendChild(tr);
+    return;
+  }
+  for (const r of items) {
+    const done = r.status === "downloaded";
+    const check = el("button", {
+      class: "checkbtn" + (done ? " done" : ""),
+      title: done ? "取消归档（不会删除文件）" : "关联本地 PDF",
+      onclick: () => (done ? unarchive(r) : linkPdf(r))
+    }, [svgIcon(done ? ICON.check : ICON.link)]);
+    const titleLink = el("button", {
+      class: "titlebtn",
+      text: r.title || "(无标题)",
+      title: "查看详细信息",
+      onclick: () => openDetail(r)
+    });
+    const meta = el("div", { class: "meta" });
+    if (r.authors) meta.appendChild(el("span", { class: "authors", text: r.authors }));
+    if (r.journal) { meta.appendChild(el("span", { class: "sep", text: "·" })); meta.appendChild(el("span", { text: r.journal })); }
+    if (r.year) { meta.appendChild(el("span", { class: "sep", text: "·" })); meta.appendChild(el("span", { text: r.year })); }
+    if (r.doi) {
+      meta.appendChild(el("span", { class: "sep", text: "·" }));
+      const a = el("a", { class: "doi", href: `https://doi.org/${r.doi}`, target: "_blank", rel: "noreferrer", text: r.doi });
+      meta.appendChild(a);
+    }
+    if (r.status === "moved") {
+      meta.appendChild(el("span", { class: "tag moved", text: "已移动" }));
+    } else if (r.status !== "todo" && r.status !== "downloaded") {
+      meta.appendChild(el("span", { class: "tag gray", text: statusOf(r) }));
+    }
+    const metrics = el("div", { class: "metrics" });
+    if (r.if_value) metrics.appendChild(el("span", { class: "tag if", text: `IF ${r.if_value}` }));
+    if (r.jcr_quartile) metrics.appendChild(el("span", { class: "tag q1", text: /^q/i.test(r.jcr_quartile) ? r.jcr_quartile.toUpperCase() : r.jcr_quartile }));
+    if (r.cas_zone) metrics.appendChild(el("span", { class: "tag cas", text: r.cas_zone }));
+    if (r.ei) metrics.appendChild(el("span", { class: "tag ei", text: "EI" }));
+    if (r.citations || r.citations_at) metrics.appendChild(el("span", { class: "tag cite", text: `引用 ${r.citations || 0}` }));
+    if (!metrics.childNodes.length) metrics.appendChild(el("span", { class: "tag gray", text: "—" }));
+
+    const fileCell = el("div", { style: "display:flex;gap:4px;flex-wrap:wrap" });
+    if (r.pdf_ok) {
+      fileCell.appendChild(el("a", { class: "filebtn has", href: `/api/pdf/${r.id}`, target: "_blank", rel: "noreferrer", title: r.pdf_path }, [svgIcon(ICON.pdf), "打开"]));
+    } else if (r.status === "moved") {
+      fileCell.appendChild(el("button", { class: "filebtn moved", title: "文件不在原路径，点击重新关联", onclick: () => linkPdf(r) }, [svgIcon(ICON.pdf), "已移动"]));
+    } else {
+      fileCell.appendChild(el("button", { class: "filebtn", title: "本地没有匹配到 PDF，点击关联", onclick: () => linkPdf(r) }, [svgIcon(ICON.pdf), "缺失"]));
+    }
+    const noteCell = el("td", { class: "col-note" }, [
+      r.note_path
+        ? el("button", {
+            class: "filebtn note",
+            title: `打开笔记：${r.note_folder} · ${readingStatusOf(r)}`,
+            onclick: () => openNoteRecord(r),
+          }, [svgIcon(ICON.book), "笔记"])
+        : el("span", { class: "muted", text: "—" })
+    ]);
+
+    const actions = el("div", { style: "display:flex;justify-content:flex-end;gap:2px" }, [
+      el("button", { class: "iconbtn", title: "编辑", onclick: () => openEdit(r) }, [svgIcon(ICON.edit)]),
+      el("button", { class: "iconbtn danger", title: "删除", onclick: () => removeRecord(r) }, [svgIcon(ICON.trash)]),
+    ]);
+
+    const tr = el("tr", {}, [
+      el("td", { class: "col-status" }, [check]),
+      el("td", {}, [el("div", { class: "title" }, [titleLink]), meta]),
+      el("td", { class: "col-metrics" }, [metrics]),
+      el("td", { class: "col-file" }, [fileCell]),
+      noteCell,
+      el("td", { class: "col-act" }, [actions]),
+    ]);
+    tbody.appendChild(tr);
+  }
+}
+
+function renderPager() {
+  const pages = Math.max(1, Math.ceil(state.total / state.limit));
+  $("#pageInfo").textContent = state.total ? `共 ${state.total} 条 · 第 ${state.page}/${pages} 页` : "共 0 条";
+  const box = $("#pages");
+  box.innerHTML = "";
+  const btn = (label, page, on) => el("button", {
+    class: on ? "on" : "", text: label,
+    onclick: () => { state.page = page; load(); }
+  });
+  box.appendChild(btn("‹", Math.max(1, state.page - 1), false));
+  const start = Math.max(1, Math.min(state.page - 2, pages - 4));
+  for (let p = start; p <= Math.min(pages, start + 4); p++) box.appendChild(btn(String(p), p, p === state.page));
+  box.appendChild(btn("›", Math.min(pages, state.page + 1), false));
+}
+
+/* ------------------------------ 数据 ------------------------------ */
+let lastVerify = 0;
+
+async function load() {
+  if (Date.now() - lastVerify > 30000) {
+    lastVerify = Date.now();
+    try {
+      const verified = await api("/api/verify", { method: "POST" });
+      if (verified.result?.moved) {
+        toast(`${verified.result.moved} 条 PDF 不在原路径，已标为「已移动」（文件挪回后会恢复）`, "");
+      }
+    } catch (e) { /* 服务未启动时忽略 */ }
+  }
+  const params = new URLSearchParams({
+    limit: state.limit, offset: (state.page - 1) * state.limit,
+    status: state.status, q: state.q, year: state.year, journal: state.journal, order: state.order
+  });
+  if (state.noteOnly) params.set("note", "1");
+  try {
+    const [records, stats] = await Promise.all([api(`/api/records?${params}`), api("/api/stats")]);
+    state.total = records.total;
+    renderRows(records.items);
+    renderPager();
+    renderStats(stats.stats);
+    const maxPage = Math.max(1, Math.ceil(records.total / state.limit));
+    if (state.page > maxPage) { state.page = maxPage; load(); }
+    setConn(true);
+  } catch (err) {
+    setConn(false);
+    $("#connText").textContent = "连接失败：" + (err?.message || err);
+    toast("无法连接本地台账服务，请先运行 启动系统.bat", "err");
+  }
+}
+
+function setConn(ok) {
+  $("#connDot").className = "dot " + (ok ? "ok" : "bad");
+  $("#connText").textContent = ok ? "本地服务已连接" : "本地服务未连接";
+}
+
+async function openNoteRecord(r) {
+  try {
+    await api("/api/notes", { method: "POST", body: JSON.stringify({ action: "open", id: r.id }) });
+    toast("已打开笔记", "ok");
+  } catch (e) { toast(e.message, "err"); }
+}
+
+async function linkPdf(r) {
+  try {
+    const picked = await api("/api/pick-pdf", { method: "POST" });
+    let path = (picked.path || "").trim();
+    if (!path) {
+      const manual = prompt("没有选到文件。可以直接粘贴 PDF 的完整路径（取消则放弃）：", "");
+      if (!manual) {
+        toast("未关联：没有选择文件", "err");
+        return;
+      }
+      path = manual.trim().replace(/^"|"$/g, "");
+    }
+    const res = await api(`/api/records/${r.id}`, {
+      method: "PATCH",
+      body: JSON.stringify({ status: "downloaded", pdf_path: path })
+    });
+    if (res.item?.status !== "downloaded" || !res.item?.pdf_path) {
+      toast("关联失败：文件不存在或不可读", "err");
+      return;
+    }
+    toast("已关联本地 PDF", "ok");
+    $("#detailOverlay").classList.remove("on");
+    lastVerify = 0;
+    await updateUnmatched();
+    load();
+  } catch (e) { toast(e.message, "err"); }
+}
+
+async function unarchive(r) {
+  if (!confirm("取消「已下载」状态？只改记录，不会删除 PDF 文件。")) return;
+  try {
+    await api(`/api/records/${r.id}`, {
+      method: "PATCH",
+      body: JSON.stringify({ status: "todo", pdf_path: "" })
+    });
+    toast("已退回待下载");
+    load();
+  } catch (e) { toast(e.message, "err"); }
+}
+
+async function removeRecord(r) {
+  if (!confirm(`确定删除《${r.title}》？会同时删除该文献的页级证据和阅读配置，无法撤销。`)) return;
+  try {
+    await api(`/api/records/${r.id}`, { method: "DELETE" });
+    toast("已删除");
+    load();
+  } catch (e) { toast(e.message, "err"); }
+}
+
+/* ------------------------------ 编辑 ------------------------------ */
+const EDIT_FIELDS = ["title", "authors", "journal", "journal_abbr", "publisher", "year", "doc_type",
+  "volume", "issue", "pages", "doi", "pmid", "issn", "if_value", "jcr_quartile", "cas_zone",
+  "wos_id", "status", "tags", "notes", "pdf_path", "citations", "keywords", "keywords_plus",
+  "research_areas", "wos_categories", "funding", "language", "references_count", "reading_status"];
+
+// 几个历史输入框的 id 和字段名不一致，统一映射，避免编辑框显示空白/保存丢失
+const FIELD_INPUT = {
+  if_value: "e_if",
+  jcr_quartile: "e_jcr",
+  cas_zone: "e_cas",
+  wos_id: "e_wos",
+  pdf_path: "e_pdf",
+};
+function inputFor(field) {
+  return $("#" + (FIELD_INPUT[field] || "e_" + field));
+}
+
+async function openEdit(r = null) {
+  let row = r;
+  if (r?.id) {
+    try {
+      const fresh = await api(`/api/records/${r.id}`);
+      row = fresh.item || r;
+    } catch (e) { /* 服务不可用时用列表里的数据 */ }
+  }
+  state.editing = row;
+  state.showEmpty = false;
+  $("#editTitle").textContent = row ? "编辑文献" : "新增文献";
+  for (const f of EDIT_FIELDS) {
+    const node = inputFor(f);
+    if (!node) continue;
+    node.placeholder = "";
+    node.value = row ? (row[f] ?? "") : (f === "status" ? "todo" : "");
+  }
+  $("#e_ei").checked = !!(row && row.ei);
+  $("#e_times").textContent = row
+    ? `收录于 ${row.added_at || "—"} · 下载于 ${row.downloaded_at || "—"} · 最后更新 ${row.updated_at || "—"}`
+    : "";
+  applyEditVisibility();
+  $("#editOverlay").classList.add("on");
+  setTimeout(() => $("#e_title").focus(), 30);
+}
+
+function applyEditVisibility() {
+  const showEmpty = !state.editing || state.showEmpty;
+  for (const f of EDIT_FIELDS) {
+    const node = inputFor(f);
+    if (!node) continue;
+    const field = node.closest(".field");
+    if (!field) continue;
+    const empty = String(node.value || "").trim() === "";
+    field.style.display = (!showEmpty && empty) ? "none" : "";
+  }
+  const btn = $("#toggleEmpty");
+  btn.style.display = state.editing ? "" : "none";
+  btn.textContent = state.showEmpty ? "隐藏空字段" : "显示空字段";
+}
+
+async function saveRecord() {
+  const payload = {};
+  for (const f of EDIT_FIELDS) {
+    const node = inputFor(f);
+    if (!node) continue;
+    if (node.value !== "" || state.editing) payload[f] = node.value;
+  }
+  payload.ei = $("#e_ei").checked ? 1 : 0;
+  if (!payload.title || !payload.title.trim()) return toast("标题不能为空", "err");
+  try {
+    if (state.editing) {
+      const saved = await api(`/api/records/${state.editing.id}`, { method: "PATCH", body: JSON.stringify(payload) });
+      toast("已保存", "ok");
+      if (saved.item && $("#detailOverlay").classList.contains("on")) openDetail(saved.item);
+    } else {
+      const res = await api("/api/records", { method: "POST", body: JSON.stringify(payload) });
+      toast(res.created ? "已新增" : "已合并到现有记录", "ok");
+    }
+    $("#editOverlay").classList.remove("on");
+    load();
+  } catch (e) { toast(e.message, "err"); }
+}
+
+/* ------------------------------ 详情 ------------------------------ */
+let detailCurrent = null;
+
+async function openDetail(r) {
+  if (r?.id) {
+    try {
+      const fresh = await api(`/api/records/${r.id}`);
+      r = fresh.item || r;
+    } catch (e) { /* 服务不可用时用列表里的数据 */ }
+  }
+  detailCurrent = r;
+  $("#d_head").textContent = r.title || "(无标题)";
+  $("#d_sub").textContent = [r.authors, r.journal, r.year].filter(Boolean).join(" · ");
+  const meta = $("#d_meta");
+  meta.innerHTML = "";
+  const rows = [
+    ["状态", statusOf(r)],
+    ["期刊", r.journal],
+    ["年份", r.year],
+    ["卷 / 期 / 页", [r.volume, r.issue, r.pages].filter(Boolean).join(" / ")],
+    ["DOI", r.doi],
+    ["PMID", r.pmid],
+    ["ISSN", r.issn],
+    ["出版商", r.publisher],
+    ["文献类型", r.doc_type],
+    ["影响因子 / JCR", [r.if_value, r.jcr_quartile].filter(Boolean).join(" / ")],
+    ["中科院分区", r.cas_zone],
+    ["作者关键词", r.keywords],
+    ["Keywords Plus", r.keywords_plus],
+    ["研究方向", r.research_areas],
+    ["WoS 分类", r.wos_categories],
+    ["基金", r.funding],
+    ["语言", r.language],
+    ["参考文献数", r.references_count || ""],
+    ["引用次数", (r.citations || r.citations_at) ? `${r.citations || 0} 次${r.citations_at ? "（更新于 " + r.citations_at + "）" : ""}` : ""],
+    ["WoS 入藏号", r.wos_id],
+    ["标签", r.tags],
+    ["笔记文件夹", r.note_folder],
+    ["笔记标记", r.note_path ? readingStatusOf(r) : ""],
+    ["笔记更新时间", r.note_mtime],
+    ["PDF", r.pdf_path],
+    ["收录 / 下载", `收录 ${r.added_at || "—"} · 下载 ${r.downloaded_at || "—"}`],
+  ];
+  for (const [key, value] of rows) {
+    if (!value) continue;
+    const dt = document.createElement("dt");
+    dt.textContent = key;
+    const dd = document.createElement("dd");
+    dd.textContent = value;
+    meta.append(dt, dd);
+  }
+  $("#d_abstract").textContent = r.abstract || "（没有抓取到摘要）";
+  $("#d_notes").textContent = r.notes || "（无备注）";
+  $("#d_pdf").style.display = r.pdf_path ? "" : "none";
+  $("#d_note_open").style.display = r.note_path ? "" : "none";
+  $("#d_note_create").style.display = r.note_path ? "none" : "";
+  $("#d_note_link").textContent = r.note_path ? "更换笔记" : "关联笔记";
+  $("#d_doi").style.display = r.doi ? "" : "none";
+  $("#d_wos").style.display = r.wos_id ? "" : "none";
+  $("#detailOverlay").classList.add("on");
+}
+
+async function reloadDetail() {
+  if (!detailCurrent) return;
+  try {
+    const res = await api(`/api/records/${detailCurrent.id}`);
+    openDetail(res.item);
+  } catch (e) { /* 忽略 */ }
+}
+
+$("#d_link").addEventListener("click", () => {
+  if (detailCurrent) linkPdf(detailCurrent);
+});
+$("#d_pdf").addEventListener("click", () => {
+  if (detailCurrent) window.open(`/api/pdf/${detailCurrent.id}`, "_blank");
+});
+$("#d_note_open").addEventListener("click", async () => {
+  if (!detailCurrent) return;
+  try {
+    await api("/api/notes", { method: "POST", body: JSON.stringify({ action: "open", id: detailCurrent.id }) });
+  } catch (e) { toast(e.message, "err"); }
+});
+$("#d_note_create").addEventListener("click", async () => {
+  if (!detailCurrent) return;
+  try {
+    const res = await api("/api/notes", { method: "POST", body: JSON.stringify({ action: "create", id: detailCurrent.id }) });
+    toast("已新建笔记", "ok");
+    await reloadDetail();
+    await api("/api/notes", { method: "POST", body: JSON.stringify({ action: "open", id: detailCurrent.id }) });
+    if (res.note?.folder) toast(`笔记目录：${res.note.folder}`, "ok");
+  } catch (e) { toast(e.message, "err"); }
+});
+$("#d_note_link").addEventListener("click", async () => {
+  if (!detailCurrent) return;
+  try {
+    const picked = await api("/api/pick-note", { method: "POST" });
+    let path = (picked.path || "").trim();
+    if (!path) {
+      const manual = prompt("没有选到文件夹。可粘贴笔记文件夹的完整路径（里面要有 note.md）：", "");
+      if (!manual) return toast("未关联：没有选择笔记文件夹", "err");
+      path = manual.trim().replace(/^"|"$/g, "");
+    }
+    await api("/api/notes", { method: "POST", body: JSON.stringify({ action: "link", id: detailCurrent.id, path }) });
+    toast("已关联笔记", "ok");
+    lastVerify = 0;
+    await reloadDetail();
+    load();
+    updateUnmatched();
+  } catch (e) { toast(e.message, "err"); }
+});
+$("#d_doi").addEventListener("click", () => {
+  if (detailCurrent?.doi) window.open(`https://doi.org/${detailCurrent.doi}`, "_blank");
+});
+$("#d_wos").addEventListener("click", () => {
+  if (detailCurrent?.wos_id) window.open(`https://www.webofscience.com/wos/woscc/full-record/${detailCurrent.wos_id}`, "_blank");
+});
+$("#d_edit").addEventListener("click", () => {
+  $("#detailOverlay").classList.remove("on");
+  if (detailCurrent) openEdit(detailCurrent);
+});
+
+/* ------------------------------ 动作 ------------------------------ */
+async function scanNotes() {
+  const btn = $("#btnNotes");
+  btn.disabled = true;
+  try {
+    const res = await api("/api/notes", { method: "POST", body: JSON.stringify({ action: "scan" }) });
+    const r = res.result;
+    toast(`扫描 ${r.total} 个笔记：关联 ${r.matched.length}，未匹配 ${r.unmatched.length}`, "ok");
+    load();
+    if (detailCurrent) reloadDetail();
+  } catch (e) {
+    toast(e.message, "err");
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function scan() {
+  const btn = $("#btnScan");
+  btn.disabled = true;
+  const old = btn.innerHTML;
+  btn.innerHTML = '<svg class="spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 3a9 9 0 1 0 9 9"/></svg> 扫描中…';
+  try {
+    const res = await api("/api/scan", { method: "POST" });
+    const r = res.result;
+    $("#scanBody").innerHTML = "";
+    $("#scanBody").append(
+      el("div", { class: "hint", text: `扫描目录：${r.roots.join("  |  ") || "（无有效目录）"}` }),
+      el("div", { style: "display:flex;gap:18px;margin:6px 0 10px" }, [
+        el("div", {}, [el("div", { class: "hint", text: "PDF 文件" }), el("div", { style: "font-size:22px;font-family:var(--serif)", text: String(r.scanned) })]),
+        el("div", {}, [el("div", { class: "hint", text: "新标记已下载" }), el("div", { style: "font-size:22px;font-family:var(--serif);color:var(--green)", text: String(r.matched.length) })]),
+        el("div", {}, [el("div", { class: "hint", text: "未匹配" }), el("div", { style: "font-size:22px;font-family:var(--serif);color:var(--amber)", text: String(r.unmatched_count) })]),
+      ]),
+    );
+    if (r.matched.length) {
+      const ul = el("div", { class: "hint" });
+      r.matched.slice(0, 12).forEach(m => ul.appendChild(el("div", { text: "✓ " + m.title.slice(0, 80) })));
+      $("#scanBody").appendChild(ul);
+    }
+    if (!r.matched.length) $("#scanBody").appendChild(el("div", { class: "hint", text: "没有新识别。若 PDF 已下载，请确认它放在上面的目录里，且文件名/正文包含 DOI。" }));
+    $("#scanOverlay").classList.add("on");
+    load();
+    updateUnmatched();
+  } catch (e) { toast(e.message, "err"); }
+  finally { btn.disabled = false; btn.innerHTML = old; }
+}
+
+async function enrich() {
+  const btn = $("#btnEnrich");
+  btn.disabled = true;
+  const old = btn.innerHTML;
+  btn.innerHTML = '<svg class="spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 3a9 9 0 1 0 9 9"/></svg> 查询中…';
+  try {
+    const res = await api("/api/enrich", { method: "POST", body: JSON.stringify({ limit: 15 }) });
+    const r = res.result;
+    toast(`检查 ${r.checked} 条，补全 ${r.filled.length} 条${r.failed.length ? `，未命中 ${r.failed.length} 条` : ""}`, r.filled.length ? "ok" : "");
+    load();
+  } catch (e) { toast(e.message, "err"); }
+  finally { btn.disabled = false; btn.innerHTML = old; }
+}
+
+async function refreshCitations() {
+  location.href='/#12';
+
+}
+
+function exportData(fmt) {
+  $("#exportMenu").style.display = "none";
+  if (fmt === "missing") {
+    api("/api/missing").then(res => {
+      if (!res.text) return toast("没有待下载的文献");
+      navigator.clipboard.writeText(res.text).then(
+        () => toast(`已复制 ${res.text.split("\n").length} 条待下载清单`, "ok"),
+        () => toast("复制失败，请检查浏览器权限", "err")
+      );
+    });
+    return;
+  }
+  window.location.href = `/api/export?format=${fmt}`;
+}
+
+async function updateUnmatched() {
+  try {
+    const res = await api("/api/unmatched");
+    const items = res.items || [];
+    if (!items.length) { $("#unmatchedBanner").classList.remove("on"); return; }
+    $("#unmatchedText").textContent = `有 ${items.length} 个 PDF 没对上台账记录（可能是新下载还没收录，或 DOI 缺失）`;
+    $("#unmatchedBanner").classList.add("on");
+    const list = $("#unmatchedList");
+    list.innerHTML = "";
+    items.forEach(it => list.appendChild(el("div", { style: "padding:8px 0;border-bottom:1px solid var(--line)" }, [
+      el("div", { style: "font-family:ui-monospace,Consolas,monospace;font-size:12px;text-overflow:ellipsis;overflow:hidden", text: fmtPath(it.path) }),
+      el("div", { class: "hint", text: (it.doi ? "DOI: " + it.doi : "无 DOI") + "  ·  " + (it.title_hint || "").slice(0, 90) }),
+      el("div", { style: "display:flex;gap:8px;margin-top:6px" }, [
+        el("button", { class: "btn", style: "padding:3px 9px;font-size:12px", text: "复制完整路径",
+          onclick: () => { navigator.clipboard.writeText(it.path); toast("已复制路径", "ok"); } }),
+        el("button", { class: "btn", style: "padding:3px 9px;font-size:12px", text: "忽略此文件",
+          onclick: async () => {
+            try {
+              await api("/api/unmatched", { method: "POST", body: JSON.stringify({ path: it.path }) });
+              toast("已忽略");
+              await updateUnmatched();
+            } catch (e) { toast(e.message, "err"); }
+          } })
+      ])
+    ])));
+    if (!list.childNodes.length) list.appendChild(el("div", { class: "hint", text: "暂无" }));
+  } catch (e) { /* 忽略 */ }
+}
+
+/* ------------------------------ 事件 ------------------------------ */
+let searchTimer = null;
+$("#q").addEventListener("input", e => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => { state.q = e.target.value.trim(); state.page = 1; load(); }, 260);
+});
+$("#statusChips").addEventListener("click", e => {
+  const btn = e.target.closest(".chip");
+  if (!btn) return;
+  if (btn.dataset.note === "1") {
+    state.noteOnly = !state.noteOnly;
+    state.status = "";
+    btn.classList.toggle("on", state.noteOnly);
+    $$(".chip", $("#statusChips")).forEach(c => {
+      if (c !== btn) c.classList.remove("on");
+    });
+    if (!state.noteOnly) {
+      const all = $('.chip[data-status=""]', $("#statusChips"));
+      if (all) all.classList.add("on");
+    }
+  } else {
+    state.noteOnly = false;
+    $("#chipNote").classList.remove("on");
+    $$(".chip", $("#statusChips")).forEach(c => c.classList.toggle("on", c === btn));
+    state.status = btn.dataset.status;
+  }
+  state.page = 1;
+  load();
+});
+for (const id of ["fJournal", "fYear", "fOrder"]) {
+  $("#" + id).addEventListener("change", e => {
+    if (id === "fJournal") state.journal = e.target.value;
+    if (id === "fYear") state.year = e.target.value;
+    if (id === "fOrder") state.order = e.target.value;
+    state.page = 1;
+    load();
+  });
+}
+$("#btnUnmatched").addEventListener("click", async () => {
+  await updateUnmatched();
+  $("#unmatchedOverlay").classList.add("on");
+});
+
+$("#btnAdd").addEventListener("click", () => openEdit(null));
+$("#toggleEmpty").addEventListener("click", () => {
+  state.showEmpty = !state.showEmpty;
+  applyEditVisibility();
+});
+$("#btnSave").addEventListener("click", saveRecord);
+$("#btnScan").addEventListener("click", scan);
+$("#btnNotes").addEventListener("click", scanNotes);
+$("#btnEnrich").addEventListener("click", enrich);
+$("#btnCite").addEventListener("click", refreshCitations);
+$("#btnImport").addEventListener("click", () => $("#importOverlay").classList.add("on"));
+$("#btnSettings").addEventListener("click", openSettings);
+$("#btnSaveSettings").addEventListener("click", saveSettings);
+$("#btnExport").addEventListener("click", e => {
+  e.stopPropagation();
+  const menu = $("#exportMenu");
+  menu.style.display = menu.style.display === "none" ? "block" : "none";
+});
+document.addEventListener("click", () => { $("#exportMenu").style.display = "none"; });
+$$("[data-export]").forEach(b => b.addEventListener("click", () => exportData(b.dataset.export)));
+$$("[data-close]").forEach(b => b.addEventListener("click", () => $("#" + b.dataset.close).classList.remove("on")));
+$$(".overlay").forEach(o => o.addEventListener("click", e => { if (e.target === o) o.classList.remove("on"); }));
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") $$(".overlay.on").forEach(o => o.classList.remove("on"));
+  if ((e.ctrlKey || e.metaKey) && e.key === "k") { e.preventDefault(); $("#q").focus(); }
+});
+
+/* 导入 */
+const drop = $("#dropZone"), fileInput = $("#fileInput");
+drop.addEventListener("click", () => fileInput.click());
+drop.addEventListener("dragover", e => { e.preventDefault(); drop.classList.add("hot"); });
+drop.addEventListener("dragleave", () => drop.classList.remove("hot"));
+drop.addEventListener("drop", e => {
+  e.preventDefault(); drop.classList.remove("hot");
+  if (e.dataTransfer.files.length) uploadFile(e.dataTransfer.files[0]);
+});
+fileInput.addEventListener("change", () => { if (fileInput.files.length) uploadFile(fileInput.files[0]); });
+
+async function uploadFile(file) {
+  const form = new FormData();
+  form.append("file", file);
+  toast("正在导入…");
+  try {
+    const res = await fetch("/api/import", { method: "POST", body: form });
+    const data = await res.json();
+    if (!res.ok || data.ok === false) throw new Error(data.error || "导入失败");
+    const r = data.result;
+    toast(`导入完成：新增 ${r.created}，合并 ${r.updated}，跳过 ${r.skipped}`, "ok");
+    $("#importOverlay").classList.remove("on");
+    load();
+  } catch (e) { toast(e.message, "err"); }
+}
+
+/* 设置 */
+async function openSettings() {
+  try {
+    const res = await api("/api/config");
+    const cfg = res.config;
+    $("#s_roots").value = (cfg.pdf_roots || []).join("\n");
+    $("#s_interval").value = cfg.scan_interval_sec || 0;
+    $("#s_autoscan").checked = !!cfg.scan_on_start;
+    $("#s_rename").checked = cfg.rename_pdfs === true;
+    $("#s_template").value = cfg.pdf_name_template || "{year}-{title}";
+    $("#s_notes_root").value = cfg.notes_root || "";
+    $("#s_notes_scan").checked = cfg.notes_scan_on_start !== false;
+    $("#s_info").textContent = `数据库：${cfg.db_path}\n目录：${cfg.base_dir}`;
+    $("#settingsOverlay").classList.add("on");
+  } catch (e) { toast(e.message, "err"); }
+}
+
+async function saveSettings() {
+  const roots = $("#s_roots").value.split("\n").map(s => s.trim()).filter(Boolean);
+  try {
+    await api("/api/config", { method: "POST", body: JSON.stringify({
+      pdf_roots: roots,
+      scan_interval_sec: parseInt($("#s_interval").value || "0", 10),
+      scan_on_start: $("#s_autoscan").checked,
+      rename_pdfs: $("#s_rename").checked,
+      pdf_name_template: $("#s_template").value.trim() || "{year}-{title}",
+      notes_root: $("#s_notes_root").value.trim(),
+      notes_scan_on_start: $("#s_notes_scan").checked
+    }) });
+    toast("设置已保存", "ok");
+    $("#settingsOverlay").classList.remove("on");
+  } catch (e) { toast(e.message, "err"); }
+}
+
+load();
+updateUnmatched();
+
+let dashRev = null;
+async function pollDashboard() {
+  if (document.hidden) return;
+  try {
+    const res = await api("/api/revision");
+    if (dashRev === null) {
+      dashRev = res.rev;
+      return;
+    }
+    if (res.rev !== dashRev) {
+      dashRev = res.rev;
+      load();
+      updateUnmatched();
+    }
+  } catch (e) { /* 服务停了就等下次 */ }
+}
+pollDashboard();
+setInterval(pollDashboard, 10000);
+
+// 支持 #detail=3 直接打开某条文献详情
+const hashMatch = location.hash.match(/#detail=(\d+)/);
+if (hashMatch) {
+  api(`/api/records/${hashMatch[1]}`).then((res) => openDetail(res.item)).catch(() => {});
+}
+</script>
+</body>
+</html>

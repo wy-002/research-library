@@ -1,0 +1,4 @@
+interface:
+  display_name: "全文获取"
+  short_description: "通过 DOI 和文献编号获取开放论文、管理下载队列与待核对文件"
+  default_prompt: "使用 $paper-download 检查当前下载状态。"

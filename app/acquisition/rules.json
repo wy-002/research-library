@@ -1,0 +1,21 @@
+{
+ "publishers": {
+ "10.3390":"MDPI","10.3389":"Frontiers","10.1371":"PLOS","10.1186":"BMC",
+ "10.1109":"IEEE","10.1016":"Elsevier","10.1364":"Optica","10.1117":"SPIE",
+ "10.1190":"SEG","10.1121":"ASA","10.1007":"Springer","10.1038":"Nature",
+ "10.1088":"IOP","10.1063":"AIP","10.1103":"APS","10.1021":"ACS",
+ "10.1002":"Wiley","10.1080":"Taylor & Francis","10.1093":"Oxford","10.48550":"arXiv"
+ },
+ "journals": {
+ "1424-8220":"Sensors","2304-6732":"Photonics","2072-4292":"Remote Sensing",
+ "2076-3417":"Applied Sciences","2079-9292":"Electronics","2072-666X":"Micromachines",
+ "2169-3536":"IEEE Access","1094-4087":"Optics Express","2156-7085":"Biomedical Optics Express",
+ "2770-0208":"Optics Continuum","2045-2322":"Scientific Reports","2041-1723":"Nature Communications",
+ "2047-7538":"Light: Science & Applications","2296-424X":"Frontiers in Physics","2158-3226":"AIP Advances"
+ },
+ "preferred": {
+ "MDPI":["www.mdpi.com","mdpi-res.com"],"Frontiers":["www.frontiersin.org"],
+ "PLOS":["journals.plos.org"],"IOP":["arxiv.org"],"APS":["arxiv.org"],"IEEE":["arxiv.org"],
+ "Optica":["arxiv.org"],"AIP":["arxiv.org"],"Nature":["europepmc.org"],"BMC":["europepmc.org"]
+ }
+}

@@ -1,0 +1,4 @@
+interface:
+  display_name: "科研文献与知识库"
+  short_description: "按编号或 DOI 核读本地论文，完成全文、核心图表和深度分析及逐项证据复核"
+  default_prompt: "请用 $research-library 按给定文献编号或 DOI 完成三项核心分析，复用已有内容，核对本地 PDF，保留个人记录。我授权主代理写作并同步后，委派全新上下文的 source_verifier 执行一次原文首审并登记证据，无法隔离时提供新会话交接指令。交付复核清单。"

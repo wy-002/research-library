@@ -1,0 +1,15 @@
+{
+  "port": 8876,
+  "pdf_roots": [
+    "../papers"
+  ],
+  "scan_on_start": true,
+  "scan_interval_sec": 300,
+  "enrich_crossref": false,
+  "rename_pdfs": false,
+  "pdf_name_template": "{year}-{title}",
+  "notes_root": "../notes",
+  "notes_scan_on_start": true,
+  "citations_auto_refresh": false,
+  "period_reports": false
+}
