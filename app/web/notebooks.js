@@ -325,7 +325,7 @@ function skillHelp(){
   ]
   return frame('Codex 技能速查','<p class="sub">以下为示例，粘贴到 Codex 后按需替换编号、主题或 DOI。打开具体文献的笔记或总结可自动带入题录。</p>'+
     tasks.map((t,i)=>'<details class="skillExample"><summary>'+['查找与查重','三项分析','全文分析','图表笔记','深度分析','增量复核','专题综述'][i]+'</summary><pre>'+h('$research-library '+t)+'</pre>'+btn('复制示例','copyInstruction(this.previousElementSibling.textContent)')+'</details>').join('')+
-    '<p>本地文档在系统根目录的 README.md、技能速查.md 和 开发与维护.md。</p>')
+    '<p>本地文档见 README.md、docs/USER_GUIDE.md 和 docs/DEVELOPMENT.md。</p>')
 }
 let readToken=0
 async function readDoc(id,file,anchor=''){
